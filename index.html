@@ -126,7 +126,11 @@
       <button id="bPedOff" onclick="setPedals(false)">🔌 Без педалей</button>
       <button id="bLock" class="active" onclick="toggleLock()">🔒 Ручки зафиксированы</button>
     </div>
-    <button class="primary" onclick="openModal()">+ Сохранить свой пресет</button>
+    <div class="row">
+  <button id="bLang" onclick="toggleLang()" style="border-color:var(--accent); color:var(--accent); font-weight:700;">🌐 EN</button>
+  <button class="primary" id="bSaveOpen" onclick="openModal()">+ Сохранить свой пресет</button>
+</div>
+
   </div>
 
   <!-- 2. КАТАЛОГ ПЕДАЛЕЙ (ПЕРВЫЙ ШАГ СБОРКИ) -->
@@ -852,6 +856,97 @@ function render() {
 
 document.getElementById('qSearch').addEventListener('input', drawNav);
 window.addEventListener('resize', () => { if (st.zoom === 'auto') applyZoom('auto'); });
+st.lang = localStorage.getItem('pb_lang') || 'ru';
+
+const I18N = {
+  ru: {
+    search: '🔍 Поиск песни, группы, альбома...', mix: '🎧 Под минус', solo: '🎸 Для себя',
+    pedOn: '🎛️ С педалями', pedOff: '🔌 Без педалей',
+    lockOn: '🔒 Ручки зафиксированы', lockOff: '⚡ Автоподстройка: ВКЛ',
+    saveBtn: '+ Сохранить свой пресет',
+    catTitle: '🎛️ Каталог педалей (отметь, какие стоят на доске):',
+    autoSort: '✨ Авто-порядок цепи', reset3: '↺ Мои 3 базовые',
+    btAmp: 'Портативный BT',
+    s1: '1. Гитара и строй', s2: '2. Порядок цепи', s3: '3. Базовые педали',
+    s4: '4. Behringer EQ700', s5: '5. Комбоусилитель',
+    mTitle: 'Сохранить свой пресет', mArt: 'Группа', mSng: 'Название песни / звука',
+    mTun: 'Строй', mNot: 'Заметка'
+  },
+  en: {
+    search: '🔍 Search song, artist, album...', mix: '🎧 In the Mix', solo: '🎸 Bedroom / Solo',
+    pedOn: '🎛️ Pedals ON', pedOff: '🔌 Amp Only',
+    lockOn: '🔒 Knobs Locked', lockOff: '⚡ Auto-Adjust: ON',
+    saveBtn: '+ Save Custom Preset',
+    catTitle: '🎛️ Pedal Catalog (select pedals on your board):',
+    autoSort: '✨ Auto-Sort Chain', reset3: '↺ My 3 Core Pedals',
+    btAmp: 'Portable BT Amp',
+    s1: '1. Guitar & Tuning', s2: '2. Signal Chain', s3: '3. Core Pedals',
+    s4: '4. Behringer EQ700', s5: '5. Amplifier',
+    mTitle: 'Save Custom Preset', mArt: 'Artist / Band', mSng: 'Song / Tone Name',
+    mTun: 'Tuning', mNot: 'Engineering Note'
+  }
+};
+
+function toggleLang() {
+  st.lang = st.lang === 'ru' ? 'en' : 'ru';
+  localStorage.setItem('pb_lang', st.lang);
+  applyLang();
+  render();
+}
+
+function applyLang() {
+  const t = I18N[st.lang];
+  document.getElementById('bLang').textContent = st.lang === 'ru' ? '🌐 EN' : '🌐 RU';
+  document.getElementById('qSearch').placeholder = t.search;
+  document.getElementById('bMix').textContent = t.mix;
+  document.getElementById('bSolo').textContent = t.solo;
+  document.getElementById('bPedOn').textContent = t.pedOn;
+  document.getElementById('bPedOff').textContent = t.pedOff;
+  document.getElementById('bLock').textContent = st.lock ? t.lockOn : t.lockOff;
+  document.getElementById('bSaveOpen').textContent = t.saveBtn;
+  document.getElementById('aBt').textContent = t.btAmp;
+  document.querySelector('#modal h3').textContent = t.mTitle;
+  document.getElementById('mArt').placeholder = t.mArt;
+  document.getElementById('mSng').placeholder = t.mSng;
+  document.getElementById('mTun').placeholder = t.mTun;
+  document.getElementById('mNot').placeholder = t.mNot;
+}
+
+const _origRender = render;
+render = function() {
+  _origRender();
+  const t = I18N[st.lang];
+  if (!t) return;
+  document.getElementById('bLang').textContent = st.lang === 'ru' ? '🌐 EN' : '🌐 RU';
+  document.getElementById('bLock').textContent = st.lock ? t.lockOn : t.lockOff;
+  const catStrong = document.querySelector('#pedalCatalogBar').previousElementSibling.querySelector('strong');
+  if (catStrong) catStrong.textContent = t.catTitle;
+  const btns = document.querySelector('#pedalCatalogBar').previousElementSibling.querySelectorAll('button');
+  if (btns[0]) btns[0].textContent = t.autoSort;
+  if (btns[1]) btns[1].textContent = t.reset3;
+
+  if (st.lang === 'en') {
+    document.querySelectorAll('.sum-item h4').forEach((h, idx) => {
+      const keys = ['s1','s2','s3','s4','s5'];
+      if (t[keys[idx]]) h.textContent = t[keys[idx]];
+    });
+    document.getElementById('sGrid').innerHTML = document.getElementById('sGrid').innerHTML
+      .replace(/Датчик:/g, 'Pickup:').replace(/Строй:/g, 'Tuning:')
+      .replace(/Гитара →/g, 'Guitar →').replace(/→ Комбик/g, '→ Amp')
+      .replace(/ВКЛ/g, 'ON').replace(/ВЫКЛ/g, 'OFF')
+      .replace(/Бридж \(H\)/g, 'Bridge (H)').replace(/Нек \(H\)/g, 'Neck (H)')
+      .replace(/Средний/g, 'Middle').replace(/Бридж\+Мидл/g, 'Bridge+Mid')
+      .replace(/Мидл\+Нек/g, 'Mid+Neck').replace(/Бридж/g, 'Bridge')
+      .replace(/Мидл/g, 'Middle').replace(/Нек/g, 'Neck');
+    document.getElementById('sNote').textContent = document.getElementById('sNote').textContent
+      .replace('Режим: Под минус', 'Mode: In the Mix').replace('Режим: Для себя', 'Mode: Solo')
+      .replace('С педалями', 'Pedals ON').replace('Без педалей', 'Amp Only')
+      .replace('Фиксация ВКЛ', 'Knobs Locked').replace('Автоподстройка ВКЛ', 'Auto-Adjust ON');
+  }
+};
+applyLang();
+
+
 loadSong(DATA[0]);
 (function makeAppIcon() {
   const cv = document.createElement('canvas');
