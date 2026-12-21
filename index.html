@@ -1,0 +1,851 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Dark Studio Pedalboard & Amp Simulator</title>
+<style>
+  :root {
+    --bg: #090b10; --card: rgba(20, 25, 38, 0.92); --border: rgba(255, 255, 255, 0.12);
+    --accent: #f59e0b; --red: #ef4444; --green: #10b981; --text: #f3f4f6; --muted: #9ca3af;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
+  body { background: var(--bg); color: var(--text); padding: 14px; font-size: 13px; }
+  /* Тёмные аккуратные ползунки прокрутки */
+  ::-webkit-scrollbar { width: 6px; height: 6px; }
+  ::-webkit-scrollbar-track { background: #090b10; border-radius: 4px; }
+  ::-webkit-scrollbar-thumb { background: #262e42; border-radius: 4px; }
+  ::-webkit-scrollbar-thumb:hover { background: #f59e0b; }
+  * { scrollbar-width: thin; scrollbar-color: #262e42 #090b10; }
+
+  .wrap { max-width: 1440px; margin: 0 auto; display: flex; flex-direction: column; gap: 12px; }
+  .box { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 12px; }
+  .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .between { justify-content: space-between; }
+
+  input, select {
+    background: #0a0d14; border: 1px solid var(--border); color: var(--text);
+    padding: 7px 10px; border-radius: 8px; font-size: 13px; outline: none;
+  }
+  input:focus, select:focus { border-color: var(--accent); }
+  button {
+    background: #1a2030; border: 1px solid var(--border); color: var(--text);
+    padding: 7px 11px; border-radius: 8px; font-size: 12px; cursor: pointer; font-weight: 500;
+  }
+  button:hover { background: #252d42; }
+  button.active, button.primary { background: var(--accent); color: #090b10; border-color: var(--accent); font-weight: 700; }
+
+  .tabs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+  .albums { display: flex; flex-wrap: wrap; gap: 6px; padding-top: 8px; border-top: 1px solid var(--border); margin-bottom: 8px; }
+  .tracks { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 6px; max-height: 185px; overflow-y: auto; }
+  .track {
+    background: #0c0f17; border: 1px solid var(--border); border-radius: 8px; padding: 7px 10px;
+    display: flex; justify-content: space-between; align-items: center; cursor: pointer;
+  }
+  .track:hover, .track.sel { border-color: var(--accent); }
+  .track.sel { background: rgba(245, 158, 11, 0.14); }
+  .icon-btn { background: none; border: none; padding: 2px 5px; font-size: 14px; color: #6b7280; }
+  .icon-btn.fav { color: var(--accent); }
+
+  .viewport { width: 100%; overflow-x: auto; overflow-y: hidden; background: #06080c; border: 1px solid var(--border); border-radius: 10px; padding: 14px; }
+  .board {
+    display: flex; align-items: flex-end; gap: 12px; width: max-content; transform-origin: top left;
+    background: repeating-linear-gradient(45deg, #0c0f16, #0c0f16 10px, #10141f 10px, #10141f 20px);
+    padding: 18px; border-radius: 12px; border: 2px solid #1e2536;
+  }
+  .cable { width: 12px; height: 4px; background: #4b5563; align-self: center; border-radius: 2px; flex-shrink: 0; }
+
+  .dev { background: #151a26; border: 1px solid #2b3347; border-radius: 10px; padding: 10px; display: flex; flex-direction: column; align-items: center; box-shadow: 0 8px 20px rgba(0,0,0,0.6); }
+  .dev-title { font-size: 10px; font-weight: 800; letter-spacing: 0.5px; text-transform: uppercase; margin-bottom: 5px; color: var(--muted); text-align: center; }
+  .bypass { opacity: 0.42; }
+
+  .vox { width: 315px; background: #1b1918; border: 2px solid #443e3a; }
+  .vox-face { background: #3b3734; border: 1px solid #5c554f; border-radius: 6px; padding: 9px; width: 100%; }
+  .bt { width: 240px; background: #171920; border: 2px solid #333947; }
+  .bt-handle { width: 130px; height: 12px; background: #78350f; border-radius: 4px; margin-bottom: 6px; border: 1px solid #92400e; }
+
+  .eq { width: 345px; background: #e6cf95; color: #111; border: 2px solid #b59b5e; }
+  .eq-box { display: flex; justify-content: space-between; gap: 4px; width: 100%; background: #1b1b1b; padding: 8px 6px; border-radius: 6px; color: #fff; }
+  .eq-col { display: flex; flex-direction: column; align-items: center; width: 36px; }
+  .eq-col input[type="range"] { writing-mode: bt-lr; -webkit-appearance: slider-vertical; width: 8px; height: 105px; cursor: pointer; }
+  .eq-num { font-size: 10px; font-weight: 700; color: var(--accent); margin-bottom: 3px; }
+  .eq-hz { font-size: 9px; color: #d1d5db; margin-top: 3px; }
+
+  .splinter { width: 175px; background: #2b343b; color: #fff; border: 2px solid #475569; }
+  .diamond { border: 1.5px solid #fff; padding: 4px 8px; margin: 6px 0; font-size: 9px; font-weight: 800; text-align: center; }
+  .kokko { width: 150px; background: #f8fafc; color: #0f172a; border: 2px solid #cbd5e1; }
+  .tuner { width: 108px; background: #0f172a; color: #fff; border: 2px solid #334155; }
+
+  .boss-body { width: 162px; border-radius: 8px; padding: 8px; border: 2px solid rgba(0,0,0,0.5); }
+  .boss-pad { width: 92%; height: 42px; background: #141414; border-radius: 4px 4px 8px 8px; margin-top: 6px; border: 1px solid #333; display: flex; align-items: center; justify-content: center; cursor: pointer; color: #9ca3af; font-size: 9px; font-weight: 800; letter-spacing: 1px; }
+  .ibanez-body { width: 158px; background: #16a34a; color: #fff; border: 2px solid #14532d; }
+  .ibanez-pad { width: 86%; height: 34px; background: #111; border-radius: 4px; margin-top: 6px; cursor: pointer; display: flex; align-items: center; justify-content: center; font-size: 9px; color: #86efac; border: 1px solid #22c55e; }
+  .rat-body { width: 165px; background: #18181b; color: #fff; border: 2px solid #3f3f46; }
+  .muff-body { width: 190px; background: linear-gradient(135deg, #e5e7eb, #9ca3af); color: #111; border: 2px solid #4b5563; }
+  .wah-body { width: 132px; background: #111827; color: #fff; border: 2px solid #374151; }
+  .wah-tread { width: 84%; height: 110px; background: repeating-linear-gradient(0deg, #1f2937, #1f2937 6px, #090b10 6px, #090b10 10px); border-radius: 6px; border: 1px solid #4b5563; margin: 6px 0; cursor: pointer; display: flex; align-items: center; justify-content: center; font-size: 10px; font-weight: 800; color: #f59e0b; }
+  .ped-nav { display: flex; justify-content: space-between; width: 100%; margin-bottom: 5px; }
+  .ped-nav button { padding: 1px 6px; font-size: 10px; background: rgba(0,0,0,0.55); color: #fff; border: 1px solid rgba(255,255,255,0.25); }
+
+  .knobs { display: flex; flex-wrap: wrap; justify-content: space-around; width: 100%; gap: 4px; margin: 4px 0; }
+  .k-wrap { display: flex; flex-direction: column; align-items: center; }
+  .k-wrap span { font-size: 9px; font-weight: 700; margin-bottom: 2px; }
+  .knob { width: 30px; height: 30px; border-radius: 50%; background: radial-gradient(circle at 30% 30%, #374151, #111827); border: 2px solid #6b7280; position: relative; cursor: pointer; }
+  .ptr { position: absolute; top: 2px; left: 50%; width: 2px; height: 10px; background: #fff; transform-origin: bottom center; margin-left: -1px; }
+  .ptr.green { background: #a3e635; }
+  .k-time { font-size: 9px; font-weight: 700; }
+
+  .led { width: 9px; height: 9px; border-radius: 50%; background: #3b1414; margin: 4px auto; }
+  .led.on { background: var(--red); box-shadow: 0 0 9px var(--red); }
+  .fsw { width: 25px; height: 25px; border-radius: 50%; background: radial-gradient(circle, #e5e7eb, #9ca3af); border: 2px solid #4b5563; cursor: pointer; margin-top: 4px; }
+  .fsw-rect { width: 88%; height: 28px; background: #18181b; border-radius: 6px; color: #9ca3af; font-size: 10px; display: flex; align-items: center; justify-content: center; cursor: pointer; margin-top: 6px; border: 1px solid #3f3f46; }
+
+  .gtr { width: 195px; background: #111521; }
+  .gtr svg { width: 140px; height: 245px; margin: 4px 0; }
+  .sum-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 8px; margin-top: 8px; }
+  .sum-item { background: #0a0d14; border: 1px solid var(--border); border-radius: 8px; padding: 9px; font-size: 12px; }
+  .sum-item h4 { color: var(--accent); font-size: 11px; margin-bottom: 4px; text-transform: uppercase; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <!-- 1. ШАПКА УПРАВЛЕНИЯ -->
+  <div class="box row between">
+    <div class="row">
+      <input type="text" id="qSearch" placeholder="🔍 Поиск песни, группы, альбома..." style="width:230px;">
+      <button id="bMix" class="active" onclick="setMode('mix')">🎧 Под минус</button>
+      <button id="bSolo" onclick="setMode('solo')">🎸 Для себя</button>
+      <button id="bPedOn" class="active" onclick="setPedals(true)">🎛️ С педалями</button>
+      <button id="bPedOff" onclick="setPedals(false)">🔌 Без педалей</button>
+      <button id="bLock" class="active" onclick="toggleLock()">🔒 Ручки зафиксированы</button>
+    </div>
+    <button class="primary" onclick="openModal()">+ Сохранить свой пресет</button>
+  </div>
+
+  <!-- 2. КАТАЛОГ ПЕДАЛЕЙ (ПЕРВЫЙ ШАГ СБОРКИ) -->
+  <div class="box">
+    <div class="row between" style="margin-bottom:8px;">
+      <div class="row">
+        <strong style="color:var(--accent); font-size:13px;">🎛️ Каталог педалей (отметь, какие стоят на доске):</strong>
+        <button onclick="autoSortBoard()" style="padding:4px 9px; font-size:11px; border-color:var(--accent); color:var(--accent);">✨ Авто-порядок цепи</button>
+        <button onclick="resetMyPedals()" style="padding:4px 9px; font-size:11px;">↺ Мои 3 базовые</button>
+      </div>
+      <span id="chainAdvice" style="font-size:11px; color:#10b981; font-weight:600;">Рекомендация: Гитара → Тюнер → Kokko FBS2 → Joyo Splinter → Behringer EQ700 → Комбик</span>
+    </div>
+    <div id="pedalCatalogBar" style="display:flex; flex-wrap:wrap; gap:6px;"></div>
+  </div>
+
+  <!-- 3. НАВИГАЦИЯ ПО ГРУППАМ И АЛЬБОМАМ -->
+  <div class="box">
+    <div class="tabs" id="gTabs"></div>
+    <div class="albums" id="aTabs"></div>
+    <div class="tracks" id="tList"></div>
+  </div>
+
+  <!-- 4. ПЕДАЛБОРД И ВЫБОР ОБОРУДОВАНИЯ -->
+  <div class="box">
+    <div class="row between" style="margin-bottom:10px;">
+      <div class="row">
+        <span style="color:var(--muted);">Комбик:</span>
+        <button id="aVox" class="active" onclick="setAmp('vox')">VOX VX II</button>
+        <button id="aBt" onclick="setAmp('bt')">Портативный BT</button>
+        <span style="color:var(--muted); margin-left:6px;">Гитара:</span>
+        <button id="gSg" class="active" onclick="setGtr('sg')">Epiphone SG (HH)</button>
+        <button id="gBlk" onclick="setGtr('black_sss')">Black Strat (SSS)</button>
+        <button id="gWht" onclick="setGtr('white_ssh')">White Strat (SSH)</button>
+      </div>
+      <div class="row">
+        <span style="color:var(--muted);">🔍 Масштаб:</span>
+        <button onclick="applyZoom('auto')">Авто</button>
+        <button onclick="applyZoom(50)">50%</button>
+        <button onclick="applyZoom(75)">75%</button>
+        <button onclick="applyZoom(100)">100%</button>
+        <input type="number" id="zInp" min="30" max="150" value="100" style="width:62px;" onchange="applyZoom(Number(this.value))">%
+      </div>
+    </div>
+
+    <div class="viewport" id="vp">
+      <div class="board" id="brd">
+        <div id="ampSlot"></div>
+        <div id="dynamicPedals" style="display:flex; align-items:flex-end; gap:12px;"></div>
+        <div class="cable"></div>
+        <div class="dev gtr" id="gtrSlot"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 5. НИЖНЯЯ СВОДКА НАСТРОЕК -->
+  <div class="box">
+    <div class="row between">
+      <div>
+        <h3 id="sTitle" style="font-size:15px; color:var(--accent);">Выбери песню или настрой ручки вручную</h3>
+        <p id="sNote" style="font-size:12px; color:var(--muted); margin-top:2px;"></p>
+      </div>
+      <button onclick="copyAll()">📋 Скопировать настройки</button>
+    </div>
+    <div class="sum-grid" id="sGrid"></div>
+  </div>
+</div>
+
+<!-- МОДАЛЬНОЕ ОКНО СОХРАНЕНИЯ -->
+<div id="modal" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.8); z-index:99; align-items:center; justify-content:center;">
+  <div class="box" style="width:340px; max-width:92%; background:#111520;">
+    <h3 style="margin-bottom:10px; color:var(--accent);">Сохранить свой пресет</h3>
+    <div style="display:flex; flex-direction:column; gap:8px;">
+      <input type="text" id="mArt" placeholder="Группа (например: Моя группа)">
+      <input type="text" id="mSng" placeholder="Название песни / звука">
+      <input type="text" id="mTun" placeholder="Строй" value="Standard E">
+      <input type="text" id="mNot" placeholder="Инженерная заметка">
+      <div class="row" style="justify-content:flex-end; margin-top:6px;">
+        <button onclick="closeModal()">Отмена</button>
+        <button class="primary" onclick="savePreset()">Сохранить</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const CLK = ["7:30","8:00","8:30","9:00","9:30","10:00","10:30","11:00","11:30","12:00","12:30","1:00","1:30","2:00","2:30","3:00","3:30","4:00","4:30"];
+const HZS = ["100Hz","200Hz","400Hz","800Hz","1.6k","3.2k","6.4k","LEVEL"];
+const AMPS = ["DELUXE CL","TWEED 4x10","BOUTIQUE CL","BOUTIQUE OD","VOX AC30","VOX AC30TB","BRIT 1959","BRIT 800","BRIT VM","SL-OD","DOUBLE REC"];
+
+const PEDAL_CATALOG = [
+  { id:'tuner', name:'Tuner (Тюнер)', order:1, style:'tuner', advice:'Ставить САМЫМ ПЕРВЫМ от гитары — для точного определения ноты без помех.' },
+  { id:'wah', name:'Dunlop Cry Baby Wah', order:2, style:'wah', knobs:['Q-TONE'], vals:[9], advice:'Ставить В НАЧАЛО цепи (после тюнера, ДО перегрузов), чтобы квакушка звучала ярко.' },
+  { id:'cs3', name:'Boss CS-3 Compressor', order:3, style:'boss', bg:'#1d4ed8', fg:'#fff', knobs:['LEVEL','TONE','ATTACK','SUSTAIN'], vals:[10,9,9,10], advice:'Ставить ДО овердрайвов и дисторшнов — выравнивает атаку и добавляет сустейн.' },
+  { id:'kokko', name:'Kokko FBS2 Booster', order:4, style:'kokko', knobs:['BASS','TREB','DRIVE'], vals:[6,12,4], advice:'Ставить ПЕРЕД дисторшном (как грелку) или ПОСЛЕ него (как буст громкости для соло).' },
+  { id:'ts9', name:'Ibanez TS9 Tube Screamer', order:5, style:'ibanez', knobs:['DRIVE','TONE','LEVEL'], vals:[4,11,12], advice:'Ставить ПЕРЕД дисторшном или хай-гейн каналом — подрезает лишний низ и прорезает микс.' },
+  { id:'sd1', name:'Boss SD-1 Super OD', order:5, style:'boss', bg:'#eab308', fg:'#111', knobs:['LEVEL','TONE','DRIVE'], vals:[12,11,5], advice:'Классическая грелка ПЕРЕД дисторшном или перегруженным Marshall (BRIT 800).' },
+  { id:'bd2', name:'Boss BD-2 Blues Driver', order:5, style:'boss', bg:'#2563eb', fg:'#fff', knobs:['LEVEL','TONE','GAIN'], vals:[10,10,7], advice:'Ставить В СЕКЦИИ ОВЕРДРАЙВА (после бустера, перед тяжелым дисторшном).' },
+  { id:'joyo_od', name:'Joyo JF-01 Vintage OD', order:5, style:'boss', bg:'#15803d', fg:'#fff', knobs:['DRIVE','VOLUME','TONE'], vals:[5,12,10], advice:'Ставить ПЕРЕД Joyo Splinter или перегрузом комбика для плотной середины.' },
+  { id:'splinter', name:'Joyo JF-21 Splinter', order:6, style:'splinter', knobs:['DIST','FILT','VOL'], vals:[9,9,9], advice:'Основной перегруз: ставить ПОСЛЕ грелок/овердрайвов и ДО эквалайзера EQ700.' },
+  { id:'ds1', name:'Boss DS-1 Distortion', order:6, style:'boss', bg:'#ea580c', fg:'#111', knobs:['TONE','LEVEL','DIST'], vals:[7,10,12], advice:'Классический гранж/рок дисторшн: ставить ПОСЛЕ грелок, ПЕРЕД EQ700 и хорусом.' },
+  { id:'mt2', name:'Boss MT-2 Metal Zone', order:6, style:'boss', bg:'#111827', fg:'#f97316', knobs:['LEVEL','HIGH/LOW','MID','DIST'], vals:[9,11,6,13], advice:'Хай-гейн дисторшн: ставить в чистый канал комбика, ПОСЛЕ грелок и ДО эффектов.' },
+  { id:'rat2', name:'ProCo RAT 2', order:6, style:'rat', knobs:['DIST','FILTER','VOLUME'], vals:[10,8,10], advice:'Ставить ПОСЛЕ овердрайвов и ДО эквалайзера/хоруса.' },
+  { id:'muff', name:'EHX Big Muff Pi', order:6, style:'muff', knobs:['VOLUME','TONE','SUSTAIN'], vals:[10,9,12], advice:'Жирный фузз: ставить ПЕРЕД эквалайзером EQ700 (чтобы при желании вернуть середину).' },
+  { id:'ns2', name:'Boss NS-2 Noise Gate', order:7, style:'boss', bg:'#f3f4f6', fg:'#111', knobs:['THRESH','DECAY'], vals:[10,4], advice:'Шумоподавитель: ставить СРАЗУ ПОСЛЕ всех перегрузов (перед EQ700 и дилеем).' },
+  { id:'eq', name:'Behringer EQ700', order:8, style:'eq', advice:'Ставить ПОСЛЕ всех педалей перегруза — формирует финальную АЧХ перед комбиком.' },
+  { id:'ch1', name:'Boss CH-1 Super Chorus', order:9, style:'boss', bg:'#38bdf8', fg:'#0f172a', knobs:['E.LEVEL','EQ','RATE','DEPTH'], vals:[10,9,7,11], advice:'Модуляция: ставить ПОСЛЕ всех перегрузов и эквалайзера, перед дилеем.' },
+  { id:'dd3', name:'Boss DD-3 Digital Delay', order:10, style:'boss', bg:'#f8fafc', fg:'#111', knobs:['E.LEVEL','F.BACK','D.TIME'], vals:[8,6,8], advice:'Ставить В САМЫЙ КОНЕЦ цепи (перед входом в комбик), чтобы повторы были чистыми.' },
+  { id:'aquarius', name:'Joyo Aquarius Delay', order:10, style:'boss', bg:'#0891b2', fg:'#fff', knobs:['LEVEL','TIME','F.BACK'], vals:[8,6,8], advice:'Дилей + Лупер: ставить ПОСЛЕДНИМ перед комбоусилителем.' }
+];
+const DATA = [
+  { a:"Black Sabbath", al:"Paranoid (1970)", s:"Iron Man", t:"Standard E", g:"sg", p:"Бридж (H)", k:{on:1,b:6,t:12,d:4}, sp:{on:1,m1:"STOCK",m2:"STOCK",d:9,f:9,v:9}, eq:[-6,-2,4,6,1.5,-1,-5,-2], vx:{amp:"BRIT 800",g:2,t:5,b:4,v:9,m:"OFF",r:"SPRING"}, n:"Эталонный среднечастотный горб 400-800 Гц." },
+  { a:"Metallica", al:"The Black Album (1991)", s:"Enter Sandman", t:"Standard E", g:"sg", p:"Бридж (H)", k:{on:1,b:3,t:11,d:4}, sp:{on:1,m1:"FAT",m2:"STOCK",d:12,f:6,v:9}, eq:[4,1,-4,-6,-3,3,4,-1], vx:{amp:"SL-OD",g:3,t:12,b:11,v:9,m:"OFF",r:"OFF"}, n:"Классическая 'птичка' 90-х: SL-OD + режим FAT." },
+  { a:"Кино", al:"Группа крови (1988)", s:"Группа крови", t:"Standard E", g:"white_ssh", p:"Мидл+Нек", k:{on:1,b:5,t:12,d:9}, sp:{on:0,m1:"STOCK",m2:"STOCK",d:6,f:7,v:9}, eq:[-4,-2,1,3,4,4,2,0], vx:{amp:"VOX AC30TB",g:7,t:13,b:5,v:9,m:"CHORUS",r:"SPRING"}, n:"Стекло 4-й позиции стратокастера + VOX AC30TB." },
+  { a:"Sex Pistols", al:"Never Mind the Bollocks (1977)", s:"Anarchy in the U.K.", t:"Standard E", g:"sg", p:"Бридж (H)", k:{on:1,b:5,t:12,d:8}, sp:{on:1,m1:"STOCK",m2:"STOCK",d:11,f:6,v:9}, eq:[-2,0,2,4,4,3,1,-1], vx:{amp:"BRIT 800",g:9,t:12,b:7,v:9,m:"OFF",r:"ROOM"}, n:"Сырой британский панк 1977." },
+  { a:"Megadeth", al:"Rust in Peace (1990)", s:"Holy Wars... The Punishment Due", t:"Standard E", g:"sg", p:"Бридж (H)", k:{on:1,b:3,t:12,d:5}, sp:{on:1,m1:"STOCK",m2:"STOCK",d:12,f:6,v:9}, eq:[2,0,-3,-2,3,4,3,-1], vx:{amp:"SL-OD",g:4,t:12,b:9,v:9,m:"OFF",r:"OFF"}, n:"Фирменный саунд Мастейна: акцент на 1.6-3.2 кГц." }
+];
+
+const FULL_ALBUMS = [
+  { a:"Black Sabbath", al:"Black Sabbath (1970)", t:"Standard E", g:"sg", p:"Бридж (H)", k:{on:1,b:6,t:12,d:4}, sp:{on:1,m1:"STOCK",m2:"STOCK",d:9,f:9,v:9}, eq:[-5,-2,4,6,1.5,-1,-5,-2], vx:{amp:"BRIT 800",g:2,t:5,b:4,v:9,m:"OFF",r:"SPRING"}, tracks:["Black Sabbath","The Wizard","Behind the Wall of Sleep","N.I.B.","Evil Woman","Sleeping Village","Warning"] },
+  { a:"Black Sabbath", al:"Paranoid (1970)", t:"Standard E", g:"sg", p:"Бридж (H)", k:{on:1,b:6,t:12,d:4}, sp:{on:1,m1:"STOCK",m2:"STOCK",d:9,f:9,v:9}, eq:[-6,-2,4,6,1.5,-1,-5,-2], vx:{amp:"BRIT 800",g:2,t:5,b:4,v:9,m:"OFF",r:"SPRING"}, tracks:["War Pigs","Paranoid","Planet Caravan","Iron Man","Electric Funeral","Hand of Doom","Rat Salad","Fairies Wear Boots"] },
+  { a:"Black Sabbath", al:"Master of Reality (1971)", t:"C# Standard", g:"sg", p:"Бридж (H)", k:{on:1,b:5,t:12,d:5}, sp:{on:1,m1:"FAT",m2:"MOSFET",d:11,f:9,v:9}, eq:[-5,-2,5,6,1,-2,-5,-2], vx:{amp:"BRIT 800",g:3,t:6,b:4,v:9,m:"OFF",r:"SPRING"}, tracks:["Sweet Leaf","After Forever","Embryo","Children of the Grave","Orchid","Lord of this World","Solitude","Into the Void"] },
+  { a:"Metallica", al:"Kill 'Em All (1983)", t:"Standard E", g:"sg", p:"Бридж (H)", k:{on:1,b:4,t:12,d:5}, sp:{on:1,m1:"STOCK",m2:"STOCK",d:11,f:7,v:9}, eq:[1,0,-2,-2,3,4,3,-1], vx:{amp:"BRIT 800",g:6,t:12,b:8,v:9,m:"OFF",r:"ROOM"}, tracks:["Hit the Lights","The Four Horsemen","Motorbreath","Jump in the Fire","(Anesthesia) Pulling Teeth","Whiplash","Phantom Lord","No Remorse","Seek & Destroy","Metal Militia"] },
+  { a:"Metallica", al:"Ride the Lightning (1984)", t:"Standard E", g:"sg", p:"Бридж (H)", k:{on:1,b:4,t:12,d:4}, sp:{on:1,m1:"FAT",m2:"STOCK",d:12,f:6,v:9}, eq:[3,1,-4,-5,-2,3,4,-1], vx:{amp:"SL-OD",g:3,t:12,b:10,v:9,m:"OFF",r:"ROOM"}, tracks:["Fight Fire with Fire","Ride the Lightning","For Whom the Bell Tolls","Fade to Black","Trapped Under Ice","Escape","Creeping Death","The Call of Ktulu"] },
+  { a:"Metallica", al:"Master of Puppets (1986)", t:"Standard E", g:"sg", p:"Бридж (H)", k:{on:1,b:3,t:12,d:4}, sp:{on:1,m1:"STOCK",m2:"STOCK",d:13,f:6,v:9}, eq:[3,0,-5,-6,-2,4,4,-2], vx:{amp:"SL-OD",g:4,t:12,b:10,v:9,m:"OFF",r:"OFF"}, tracks:["Battery","Master of Puppets","The Thing That Should Not Be","Welcome Home (Sanitarium)","Disposable Heroes","Leper Messiah","Orion","Damage, Inc."] },
+  { a:"Metallica", al:"The Black Album (1991)", t:"Standard E", g:"sg", p:"Бридж (H)", k:{on:1,b:3,t:11,d:4}, sp:{on:1,m1:"FAT",m2:"STOCK",d:12,f:6,v:9}, eq:[4,1,-4,-6,-3,3,4,-1], vx:{amp:"SL-OD",g:3,t:12,b:11,v:9,m:"OFF",r:"OFF"}, tracks:["Enter Sandman","Sad But True","Holier Than Thou","The Unforgiven","Wherever I May Roam","Don't Tread on Me","Through the Never","Nothing Else Matters","Of Wolf and Man","The God That Failed","My Friend of Misery","The Struggle Within"] },
+  { a:"Кино", al:"Группа крови (1988)", t:"Standard E", g:"white_ssh", p:"Мидл+Нек", k:{on:1,b:5,t:12,d:9}, sp:{on:0,m1:"STOCK",m2:"STOCK",d:6,f:7,v:9}, eq:[-4,-2,1,3,4,4,2,0], vx:{amp:"VOX AC30TB",g:7,t:13,b:5,v:9,m:"CHORUS",r:"SPRING"}, tracks:["Группа крови","Закрой за мной дверь, я ухожу","Война","Спокойная ночь","Мама, мы все сошли с ума","Бошетунмай","В наших глазах","Попробуй спеть вместе со мной","Прохожий","Дальше действовать будем мы","Легенда"] },
+  { a:"Кино", al:"Звезда по имени Солнце (1989)", t:"Standard E", g:"white_ssh", p:"Мидл+Нек", k:{on:1,b:5,t:12,d:8}, sp:{on:0,m1:"STOCK",m2:"STOCK",d:6,f:7,v:9}, eq:[-4,-3,0,2,4,4,2,0], vx:{amp:"VOX AC30TB",g:6,t:13,b:5,v:9,m:"CHORUS",r:"SPRING"}, tracks:["Песня без слов","Звезда по имени Солнце","Невесёлая песня","Сказка","Место для шага вперёд","Пачка сигарет","Стук","Печаль","Апрель"] },
+  { a:"Кино", al:"Чёрный альбом (1990)", t:"Standard E", g:"white_ssh", p:"Мидл+Нек", k:{on:1,b:5,t:12,d:9}, sp:{on:0,m1:"STOCK",m2:"STOCK",d:7,f:7,v:9}, eq:[-4,-2,0,2,4.5,4,2,0], vx:{amp:"VOX AC30TB",g:7,t:13,b:5,v:9,m:"CHORUS",r:"SPRING"}, tracks:["Кончится лето","Красно-жёлтые дни","Нам с тобой","Звезда","Кукушка","Когда твоя девушка больна","Муравейник","Следи за собой"] },
+  { a:"Sex Pistols", al:"Never Mind the Bollocks (1977)", t:"Standard E", g:"sg", p:"Бридж (H)", k:{on:1,b:5,t:12,d:8}, sp:{on:1,m1:"STOCK",m2:"STOCK",d:11,f:6,v:9}, eq:[-2,0,2,4,4,3,1,-1], vx:{amp:"BRIT 800",g:9,t:12,b:7,v:9,m:"OFF",r:"ROOM"}, tracks:["Holidays in the Sun","Bodies","No Feelings","Liar","God Save the Queen","Problems","Seventeen","Anarchy in the U.K.","Submission","Pretty Vacant","New York","EMI"] },
+  { a:"Megadeth", al:"Rust in Peace (1990)", t:"Standard E", g:"sg", p:"Бридж (H)", k:{on:1,b:3,t:12,d:5}, sp:{on:1,m1:"STOCK",m2:"STOCK",d:12,f:6,v:9}, eq:[2,0,-3,-2,3,4,3,-1], vx:{amp:"SL-OD",g:4,t:12,b:9,v:9,m:"OFF",r:"OFF"}, tracks:["Holy Wars... The Punishment Due","Hangar 18","Take No Prisoners","Five Magics","Poison Was the Cure","Lucretia","Tornado of Souls","Dawn Patrol","Rust in Peace... Polaris"] },
+  { a:"Nirvana", al:"Nevermind (1991)", t:"Standard E", g:"sg", p:"Бридж (H)", k:{on:1,b:7,t:10,d:5}, sp:{on:1,m1:"STOCK",m2:"STOCK",d:12,f:6,v:9}, eq:[2,0,-2,1,3,3,1,-1], vx:{amp:"DELUXE CL",g:6,t:11,b:9,v:9,m:"OFF",r:"OFF"}, tracks:["Smells Like Teen Spirit","In Bloom","Come As You Are","Breed","Lithium","Polly","Territorial Pissings","Drain You","Lounge Act","Stay Away","On a Plain","Something in the Way"] },
+  { a:"AC/DC", al:"Back in Black (1980)", t:"Standard E", g:"sg", p:"Бридж (H)", k:{on:1,b:6,t:11,d:7}, sp:{on:0,m1:"STOCK",m2:"STOCK",d:3,f:8,v:11}, eq:[0,-1,2,3,4,2,0,0], vx:{amp:"BRIT 800",g:12,t:11,b:7,v:9,m:"OFF",r:"ROOM"}, tracks:["Hells Bells","Shoot to Thrill","What Do You Do for Money Honey","Givin the Dog a Bone","Let Me Put My Love into You","Back in Black","You Shook Me All Night Long","Have a Drink on Me","Shake a Leg","Rock and Roll Ain't Noise Pollution"] },
+  { a:"Гражданская оборона", al:"Всё идёт по плану (1988)", t:"Standard E", g:"sg", p:"Бридж (H)", k:{on:1,b:10,t:8,d:10}, sp:{on:1,m1:"FAT",m2:"STOCK",d:14,f:10,v:9}, eq:[-3,2,4,5,2,-2,-6,-2], vx:{amp:"BRIT 800",g:5,t:6,b:5,v:9,m:"OFF",r:"ROOM"}, tracks:["Какое мне дело","Поезд ушёл","Песня о Ленине","Всё идёт по плану","Суицид","Государство","Однажды","Продолжая продолжать","Повесть о настоящем человеке","Второй эшелон","Новогодняя","Человек — это звучит гордо"] },
+  { a:"Король и Шут", al:"Будь как дома, Путник... (1997)", t:"Standard E", g:"sg", p:"Бридж (H)", k:{on:1,b:5,t:12,d:7}, sp:{on:1,m1:"STOCK",m2:"STOCK",d:11,f:7,v:9}, eq:[1,0,-1,3,4,3,1,-1], vx:{amp:"BRIT 800",g:8,t:12,b:8,v:9,m:"OFF",r:"ROOM"}, tracks:["Король и Шут","Два друга и разбойники","Охотник","Паника в селе","Истинный убийца","Лесник","Помоги мне!","История о мёртвой женщине","Кукольный театр","Валет и Дама","Весёлые тролли","Вячеслав","Отец и маски","Сказка про дракона","Инквизитор","Ели мясо мужики","Сапоги мертвеца"] },
+  { a:"Король и Шут", al:"Акустический альбом (1998)", t:"Standard E", g:"white_ssh", p:"Бридж", k:{on:1,b:5,t:12,d:7}, sp:{on:1,m1:"STOCK",m2:"MOSFET",d:10,f:7,v:9}, eq:[0,0,1,3,4,3,1,-1], vx:{amp:"BRIT 800",g:7,t:12,b:7,v:9,m:"OFF",r:"SPRING"}, tracks:["Кукла колдуна","Наблюдатель","Бедняжка","Прыгну со скалы","Девушка и Граф","Песня мушкетёров","Тяни!","Утренний рассвет","Сосиска","Карапуз","Спятил отец","Ведьма и Осёл","Екатерина","Прерванная любовь, или Арбузная корка","Мотоцикл","Голые коки","Забытые ботинки"] },
+  { a:"Ария", al:"Герой асфальта (1987)", t:"Standard E", g:"white_ssh", p:"Бридж", k:{on:1,b:4,t:12,d:6}, sp:{on:1,m1:"STOCK",m2:"MOSFET",d:12,f:7,v:9}, eq:[1,-1,1,3,4,3,2,-1], vx:{amp:"BRIT 800",g:9,t:12,b:8,v:9,m:"OFF",r:"SPRING"}, tracks:["На службе силы зла","Герой асфальта","Мёртвая зона","1100","Улица Роз","Баллада о древнерусском воине"] },
+  { a:"Rammstein", al:"Sehnsucht (1997)", t:"Standard E", g:"sg", p:"Бридж (H)", k:{on:1,b:3,t:12,d:5}, sp:{on:1,m1:"FAT",m2:"STOCK",d:14,f:5,v:9}, eq:[5,1,-4,-5,-2,3,4,-2], vx:{amp:"DOUBLE REC",g:5,t:12,b:11,v:9,m:"OFF",r:"OFF"}, tracks:["Sehnsucht","Engel","Tier","Bestrafe mich","Du hast","Bück dich","Spiel mit mir","Klavier","Alter Mann","Eifersucht","Küss mich"] },
+  { a:"System of a Down", al:"Toxicity (2001)", t:"Drop C", g:"sg", p:"Бридж (H)", k:{on:1,b:3,t:12,d:5}, sp:{on:1,m1:"FAT",m2:"STOCK",d:13,f:6,v:9}, eq:[3,0,-4,-3,3,4,3,-2], vx:{amp:"DOUBLE REC",g:5,t:12,b:10,v:9,m:"OFF",r:"OFF"}, tracks:["Prison Song","Needles","Deer Dance","Jet Pilot","X","Chop Suey!","Bounce","Forest","ATWA","Science","Shimmy","Toxicity","Psycho","Aerials"] },
+  { a:"Deep Purple", al:"Machine Head (1972)", t:"Standard E", g:"black_sss", p:"Бридж", k:{on:1,b:6,t:11,d:7}, sp:{on:1,m1:"STOCK",m2:"MOSFET",d:8,f:8,v:9}, eq:[-2,1,3,4,2,0,-3,-1], vx:{amp:"BRIT 1959",g:10,t:11,b:6,v:9,m:"OFF",r:"ROOM"}, tracks:["Highway Star","Maybe I'm a Leo","Pictures of Home","Never Before","Smoke on the Water","Lazy","Space Truckin'"] },
+  { a:"Pink Floyd", al:"The Wall (1979)", t:"Standard E", g:"black_sss", p:"Нек", k:{on:1,b:6,t:11,d:5}, sp:{on:0,m1:"STOCK",m2:"STOCK",d:5,f:8,v:9}, eq:[0,0,1,3,3,2,0,0], vx:{amp:"DELUXE CL",g:5,t:11,b:8,v:9,m:"CHORUS",r:"SPRING"}, tracks:["In the Flesh?","The Thin Ice","Another Brick in the Wall, Pt. 1","The Happiest Days of Our Lives","Another Brick in the Wall, Pt. 2","Mother","Goodbye Blue Sky","Young Lust","Hey You","Is There Anybody Out There?","Comfortably Numb","Run Like Hell","The Show Must Go On","In the Flesh","Waiting for the Worms","Stop","The Trial","Outside the Wall"] },
+  { a:"Green Day", al:"Dookie (1994)", t:"Eb Standard", g:"white_ssh", p:"Бридж", k:{on:1,b:5,t:12,d:6}, sp:{on:1,m1:"STOCK",m2:"STOCK",d:11,f:7,v:9}, eq:[1,0,0,3,4,3,1,-1], vx:{amp:"BRIT 800",g:9,t:12,b:8,v:9,m:"OFF",r:"OFF"}, tracks:["Burnout","Having a Blast","Chump","Longview","Welcome to Paradise","Pulling Teeth","Basket Case","She","Sassafras Roots","When I Come Around","Coming Clean","Emenius Sleepus","In the End","F.O.D."] },
+  { a:"Сектор Газа", al:"Нажми на газ (1993)", t:"Standard E", g:"white_ssh", p:"Мидл+Нек", k:{on:1,b:6,t:11,d:6}, sp:{on:1,m1:"STOCK",m2:"MOSFET",d:9,f:8,v:9}, eq:[0,0,2,3,3,2,0,-1], vx:{amp:"BRIT 800",g:7,t:11,b:7,v:9,m:"CHORUS",r:"HALL"}, tracks:["Нажми на газ","Казачья","Подвал","Девушка","Сука","Репетиция","Ария Ивана","Лирика","Дурак","Тёщинька моя","Мажор","Твой звонок","Незнакомые места"] },
+  { a:"ДДТ", al:"Актриса Весна (1992)", t:"Standard E", g:"black_sss", p:"Мидл+Нек", k:{on:1,b:6,t:11,d:6}, sp:{on:0,m1:"STOCK",m2:"STOCK",d:6,f:8,v:9}, eq:[-2,0,1,3,3,2,0,0], vx:{amp:"VOX AC30TB",g:5,t:12,b:6,v:9,m:"CHORUS",r:"SPRING"}, tracks:["Дождь","В последнюю осень","Фома","Родина","Храм","Что такое осень","Ночь Людмила","Актриса Весна"] },
+  { a:"Сплин", al:"Гранатовый альбом (1998)", t:"Standard E", g:"white_ssh", p:"Мидл+Нек", k:{on:1,b:5,t:12,d:7}, sp:{on:1,m1:"STOCK",m2:"STOCK",d:8,f:8,v:9}, eq:[0,0,1,3,4,3,1,-1], vx:{amp:"VOX AC30TB",g:6,t:12,b:6,v:9,m:"OFF",r:"ROOM"}, tracks:["Весь этот бред","Орбит без сахара","Приходи","Свет горел всю ночь","Коктейли третьей мировой","Джим","Выхода нет","Бог устал нас любить","Подводная лодка","Мокко","Мария и Хуана","Катись, колесо!"] }
+];
+
+const CLEAN_HINTS = ["Caravan","Embryo","Orchid","Solitude","Nothing Else","Polly","Something in the Way","Klavier"];
+FULL_ALBUMS.forEach(alb => {
+  alb.tracks.forEach(tr => {
+    if (!DATA.some(d => d.a === alb.a && d.s === tr)) {
+      const isClean = CLEAN_HINTS.some(w => tr.includes(w));
+      DATA.push({
+        a: alb.a, al: alb.al, s: tr, t: alb.t, g: alb.g, p: isClean ? "Нек" : alb.p,
+        k: isClean ? {on:0,b:8,t:10,d:3} : {...alb.k},
+        sp: isClean ? {on:0,m1:"STOCK",m2:"STOCK",d:4,f:9,v:9} : {...alb.sp},
+        eq: isClean ? [0,0,1,1,1,0,-1,0] : [...alb.eq],
+        vx: isClean ? {amp:"DELUXE CL",g:4,t:11,b:8,v:9,m:"CHORUS",r:"HALL"} : {...alb.vx},
+        n: isClean ? `Чистая композиция с альбома ${alb.al}.` : `Настройка под альбом ${alb.al}.`
+      });
+    }
+  });
+});
+let st = {
+  mode: 'mix', ped: true, lock: true, amp: 'vox', gtr: 'sg', pick: 'Бридж (H)', tun: 'Standard E',
+  tunOn: false, eqOn: true,
+  board: ['eq', 'splinter', 'kokko', 'tuner'],
+  extra: {},
+  kok: { on:true, b:6, t:12, d:4 },
+  spl: { on:true, m1:'STOCK', m2:'STOCK', d:9, f:9, v:9 },
+  eq: [-6,-2,4,6,1.5,-1,-5,-2],
+  vx: { amp:'BRIT 800', g:2, t:5, b:4, v:9, m:'OFF', r:'SPRING' },
+  bt: { ch:'CLEAN', v:9, t:10, g:4, r:5 },
+  zoom: 'auto', grp: 'Все', alb: 'Все', cur: DATA[0],
+  favs: JSON.parse(localStorage.getItem('pb_favs') || '[]'),
+  cust: JSON.parse(localStorage.getItem('pb_cust') || '[]')
+};
+
+PEDAL_CATALOG.forEach(p => {
+  if (p.knobs) st.extra[p.id] = { on: true, vals: [...p.vals] };
+});
+
+function allSongs() { return [...DATA, ...st.cust]; }
+
+function drawCatalog() {
+  const bar = document.getElementById('pedalCatalogBar');
+  if (!bar) return;
+  bar.innerHTML = PEDAL_CATALOG.map(p => {
+    const active = st.board.includes(p.id);
+    return `<button class="${active ? 'active' : ''}" style="padding:5px 9px; font-size:11px;" onclick="toggleCatalogPedal('${p.id}')" title="${p.advice}">
+      ${active ? '✓' : '+'} ${p.name}
+    </button>`;
+  }).join('');
+}
+
+function toggleCatalogPedal(id) {
+  const meta = PEDAL_CATALOG.find(x => x.id === id);
+  if (st.board.includes(id)) {
+    st.board = st.board.filter(x => x !== id);
+    document.getElementById('chainAdvice').textContent = `Убрано: ${meta.name}`;
+  } else {
+    st.board.push(id);
+    autoSortBoard(false);
+    document.getElementById('chainAdvice').textContent = `Добавлено (${meta.name}): ${meta.advice}`;
+  }
+  render();
+}
+
+function autoSortBoard(notify = true) {
+  st.board.sort((a, b) => {
+    const oa = (PEDAL_CATALOG.find(x => x.id === a) || {order:5}).order;
+    const ob = (PEDAL_CATALOG.find(x => x.id === b) || {order:5}).order;
+    return ob - oa;
+  });
+  if (notify) {
+    const names = [...st.board].reverse().map(id => (PEDAL_CATALOG.find(x => x.id === id) || {}).name);
+    document.getElementById('chainAdvice').textContent = `Оптимальная цепь: Гитара → ${names.join(' → ')} → Комбик`;
+  }
+  render();
+}
+
+function resetMyPedals() {
+  st.board = ['eq', 'splinter', 'kokko', 'tuner'];
+  document.getElementById('chainAdvice').textContent = 'Восстановлен базовый набор: Гитара → Тюнер → Kokko FBS2 → Joyo Splinter → Behringer EQ700 → Комбик';
+  render();
+}
+
+function movePedal(idx, dir) {
+  const target = idx + dir;
+  if (target < 0 || target >= st.board.length) return;
+  const tmp = st.board[idx];
+  st.board[idx] = st.board[target];
+  st.board[target] = tmp;
+  const id = st.board[target];
+  const meta = PEDAL_CATALOG.find(x => x.id === id);
+  if (meta) document.getElementById('chainAdvice').textContent = `Совет для ${meta.name}: ${meta.advice}`;
+  render();
+}
+
+function drawNav() {
+  const all = allSongs();
+  const gs = ['Все', '★ Избранное', `Мои пресеты (${st.cust.length})`, ...new Set(all.map(x => x.a))];
+  document.getElementById('gTabs').innerHTML = gs.map(g => {
+    const key = g.startsWith('Мои пресеты') ? 'Мои пресеты' : g;
+    return `<button class="${st.grp===key?'active':''}" onclick="st.grp='${key}'; st.alb='Все'; drawNav();">${g}</button>`;
+  }).join('');
+
+  let list = all;
+  if (st.grp === '★ Избранное') list = all.filter(x => st.favs.includes(x.s));
+  else if (st.grp === 'Мои пресеты') list = st.cust;
+  else if (st.grp !== 'Все') list = all.filter(x => x.a === st.grp);
+
+  const albs = ['Все', ...new Set(list.map(x => x.al || 'Мои пресеты'))];
+  document.getElementById('aTabs').innerHTML = albs.map(al =>
+    `<button style="font-size:11px; padding:4px 8px;" class="${st.alb===al?'active':''}" onclick="st.alb='${al.replace(/'/g,"\\'")}'; drawNav();">💿 ${al}</button>`
+  ).join('');
+
+  if (st.alb !== 'Все') list = list.filter(x => (x.al || 'Мои пресеты') === st.alb);
+  const q = document.getElementById('qSearch').value.toLowerCase();
+  if (q) list = all.filter(x => (x.s + ' ' + x.a + ' ' + (x.al||'')).toLowerCase().includes(q));
+
+  document.getElementById('tList').innerHTML = list.map(x => {
+    const isF = st.favs.includes(x.s);
+    const isS = st.cur && st.cur.s === x.s;
+    const safe = JSON.stringify(x).replace(/'/g, "&#39;");
+    return `<div class="track ${isS?'sel':''}" onclick='loadSong(${safe})'>
+      <div><div style="font-weight:700;">${x.s}</div><div style="font-size:10px; color:var(--muted);">${x.a} • ${x.t}</div></div>
+      <div>
+        ${x.isC ? `<button class="icon-btn" onclick="event.stopPropagation(); delCust('${x.s.replace(/'/g,"\\'")}')">🗑️</button>` : ''}
+        <button class="icon-btn ${isF?'fav':''}" onclick="event.stopPropagation(); togFav('${x.s.replace(/'/g,"\\'")}')">★</button>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function togFav(s) {
+  st.favs = st.favs.includes(s) ? st.favs.filter(i => i !== s) : [...st.favs, s];
+  localStorage.setItem('pb_favs', JSON.stringify(st.favs));
+  drawNav();
+}
+
+function toggleLock() {
+  st.lock = !st.lock;
+  const btn = document.getElementById('bLock');
+  btn.classList.toggle('active', st.lock);
+  btn.textContent = st.lock ? '🔒 Ручки зафиксированы' : '⚡ Автоподстройка: ВКЛ';
+  if (!st.lock && st.cur) loadSong(st.cur);
+  else drawSum();
+}
+
+function loadSong(x) {
+  st.cur = x;
+  if (st.lock) {
+    st.gtr = x.g || 'sg';
+    st.pick = x.p || 'Бридж (H)';
+    document.getElementById('gSg').classList.toggle('active', st.gtr==='sg');
+    document.getElementById('gBlk').classList.toggle('active', st.gtr==='black_sss');
+    document.getElementById('gWht').classList.toggle('active', st.gtr==='white_ssh');
+  }
+  st.tun = x.t || 'Standard E';
+  st.kok = { ...x.k }; st.spl = { ...x.sp }; st.vx = { ...x.vx };
+
+  const eq = [...x.eq];
+  if (st.mode === 'solo') {
+    eq[0] = Math.min(15, eq[0] + 5); eq[1] = Math.min(15, eq[1] + 2);
+    eq[5] = Math.min(15, eq[5] + 2); eq[6] = Math.min(15, eq[6] + 2);
+    st.vx.r = 'OFF';
+  }
+
+  if (!st.lock) {
+    if (st.gtr === 'black_sss') {
+      st.kok.d = Math.min(18, st.kok.d + 3);
+      eq[0] = Math.min(15, eq[0] + 2);
+      eq[6] = Math.max(-12, eq[6] - 2);
+    } else if (st.gtr === 'white_ssh' && st.pick !== 'Бридж') {
+      st.kok.d = Math.min(18, st.kok.d + 2);
+    }
+    if (st.amp === 'bt') {
+      eq[0] = Math.max(-12, eq[0] - 6);
+      eq[1] = Math.min(15, eq[1] + 2);
+      eq[6] = Math.max(-10, eq[6] - 3);
+      eq[7] = Math.max(-8, eq[7] - 2);
+      st.spl.v = Math.max(4, st.spl.v - 2);
+    }
+  }
+
+  st.eq = eq; st.eqOn = true;
+
+  if (!st.ped) {
+    st.vx.g = Math.min(18, st.vx.g + 6);
+    st.bt.ch = x.sp.on ? 'OD' : 'CLEAN';
+    st.bt.g = x.sp.on ? 12 : 6;
+  } else {
+    st.bt.ch = 'CLEAN'; st.bt.g = 4;
+  }
+  render();
+}
+function setMode(m) {
+  st.mode = m;
+  document.getElementById('bMix').classList.toggle('active', m==='mix');
+  document.getElementById('bSolo').classList.toggle('active', m==='solo');
+  if (st.cur) loadSong(st.cur);
+}
+
+function setPedals(on) {
+  st.ped = on;
+  document.getElementById('bPedOn').classList.toggle('active', on);
+  document.getElementById('bPedOff').classList.toggle('active', !on);
+  if (st.cur) loadSong(st.cur);
+}
+
+function setAmp(a) {
+  st.amp = a;
+  document.getElementById('aVox').classList.toggle('active', a==='vox');
+  document.getElementById('aBt').classList.toggle('active', a==='bt');
+  if (!st.lock && st.cur) loadSong(st.cur);
+  else render();
+}
+
+function setGtr(g) {
+  st.gtr = g;
+  st.pick = g === 'sg' ? 'Бридж (H)' : 'Бридж';
+  document.getElementById('gSg').classList.toggle('active', g==='sg');
+  document.getElementById('gBlk').classList.toggle('active', g==='black_sss');
+  document.getElementById('gWht').classList.toggle('active', g==='white_ssh');
+  if (!st.lock && st.cur) loadSong(st.cur);
+  else render();
+}
+
+function togPed(id) {
+  if (!st.ped) return;
+  if (id === 'eq') st.eqOn = !st.eqOn;
+  else if (id === 'splinter') st.spl.on = !st.spl.on;
+  else if (id === 'kokko') st.kok.on = !st.kok.on;
+  else if (id === 'tuner') st.tunOn = !st.tunOn;
+  else if (st.extra[id]) st.extra[id].on = !st.extra[id].on;
+  render();
+}
+
+function togSw(n) {
+  if (n===1) st.spl.m1 = st.spl.m1==='STOCK'?'FAT':'STOCK';
+  if (n===2) st.spl.m2 = st.spl.m2==='STOCK'?'MOSFET':'STOCK';
+  render();
+}
+
+function turn(obj, key, dir = 1) {
+  st[obj][key] = (st[obj][key] + dir + 19) % 19;
+  render();
+}
+
+function turnExtra(id, idx, dir = 1) {
+  st.extra[id].vals[idx] = (st.extra[id].vals[idx] + dir + 19) % 19;
+  render();
+}
+
+function knobHtml(lbl, val, fnFwd, fnBack, green = false) {
+  const deg = -135 + (val / 18) * 270;
+  return `<div class="k-wrap">
+    <span>${lbl}</span>
+    <div class="knob" onclick="${fnFwd}" oncontextmenu="event.preventDefault(); ${fnBack}" onwheel="event.preventDefault(); if(event.deltaY<0){${fnFwd}}else{${fnBack}}">
+      <div class="ptr ${green ? 'green' : ''}" style="transform:rotate(${deg}deg)"></div>
+    </div>
+    <div class="row" style="gap:2px; margin-top:2px; align-items:center;">
+      <button style="padding:1px 4px; font-size:9px; line-height:1;" onclick="${fnBack}">−</button>
+      <div class="k-time">${CLK[val]}</div>
+      <button style="padding:1px 4px; font-size:9px; line-height:1;" onclick="${fnFwd}">+</button>
+    </div>
+  </div>`;
+}
+
+function navHeader(idx, id) {
+  return `<div class="ped-nav">
+    <button title="Ближе к комбику" onclick="movePedal(${idx}, -1)">◀</button>
+    <button title="Убрать с борда" onclick="toggleCatalogPedal('${id}')">✕</button>
+    <button title="Ближе к гитаре" onclick="movePedal(${idx}, 1)">▶</button>
+  </div>`;
+}
+
+function drawRig() {
+  const ampSlot = document.getElementById('ampSlot');
+  if (st.amp === 'vox') {
+    ampSlot.innerHTML = `<div class="dev vox"><div class="dev-title" style="color:var(--accent);">VOX VX II (11 AMPS)</div><div class="vox-face">
+      <select style="width:100%; margin-bottom:6px;" onchange="st.vx.amp=this.value; drawSum();">${AMPS.map(a=>`<option ${st.vx.amp===a?'selected':''}>${a}</option>`).join('')}</select>
+      <div class="knobs">${knobHtml('GAIN',st.vx.g,"turn('vx','g',1)","turn('vx','g',-1)")}${knobHtml('TREB',st.vx.t,"turn('vx','t',1)","turn('vx','t',-1)")}${knobHtml('BASS',st.vx.b,"turn('vx','b',1)","turn('vx','b',-1)")}${knobHtml('VOL',st.vx.v,"turn('vx','v',1)","turn('vx','v',-1)")}</div>
+      <div class="row" style="margin-top:6px;">
+        <select style="flex:1; font-size:11px;" onchange="st.vx.m=this.value; drawSum();">${['OFF','CHORUS','FLANGER','ORG PHASE','TWIN TREM'].map(m=>`<option ${st.vx.m===m?'selected':''}>${m}</option>`).join('')}</select>
+        <select style="flex:1; font-size:11px;" onchange="st.vx.r=this.value; drawSum();">${['OFF','A.DELAY','TAPE ECHO','SPRING','HALL','ROOM'].map(r=>`<option ${st.vx.r===r?'selected':''}>${r}</option>`).join('')}</select>
+      </div></div></div>`;
+  } else {
+    ampSlot.innerHTML = `<div class="dev bt"><div class="bt-handle"></div><div class="dev-title" style="color:var(--accent);">ПОРТАТИВНЫЙ BT</div>
+      <button style="width:100%; justify-content:center; margin-bottom:6px;" class="${st.bt.ch==='OD'?'active':''}" onclick="st.bt.ch=st.bt.ch==='CLEAN'?'OD':'CLEAN'; render();">Канал: ${st.bt.ch}</button>
+      <div class="knobs">${knobHtml('VOL',st.bt.v,"turn('bt','v',1)","turn('bt','v',-1)")}${knobHtml('TONE',st.bt.t,"turn('bt','t',1)","turn('bt','t',-1)")}${knobHtml('GAIN',st.bt.g,"turn('bt','g',1)","turn('bt','g',-1)")}${knobHtml('REV',st.bt.r,"turn('bt','r',1)","turn('bt','r',-1)")}</div></div>`;
+  }
+
+  const dyn = document.getElementById('dynamicPedals');
+  dyn.innerHTML = st.board.map((id, idx) => {
+    const meta = PEDAL_CATALOG.find(p => p.id === id);
+    if (!meta) return '';
+    const hdr = navHeader(idx, id);
+
+    if (id === 'eq') {
+      const off = !st.ped || !st.eqOn;
+      return `<div class="cable"></div><div class="dev eq ${off?'bypass':''}">
+        ${hdr}<div class="dev-title" style="color:#111;">BEHRINGER EQ700</div>
+        <div class="eq-box">${HZS.map((h, i) => `<div class="eq-col">
+          <div class="eq-num">${st.eq[i]>0?'+'+st.eq[i]:st.eq[i]}</div>
+          <input type="range" min="-15" max="15" step="0.5" value="${st.eq[i]}" oninput="st.eq[${i}]=Number(this.value); render();">
+          <div class="eq-hz">${h}</div></div>`).join('')}</div>
+        <div class="led ${!off?'on':''}"></div>
+        <div class="fsw-rect" onclick="togPed('eq')">ВКЛ / ВЫКЛ</div>
+      </div>`;
+    }
+    if (id === 'splinter') {
+      const off = !st.ped || !st.spl.on;
+      return `<div class="cable"></div><div class="dev splinter ${off?'bypass':''}">
+        ${hdr}<div class="dev-title" style="color:#e2e8f0;">JOYO SPLINTER</div>
+        <div class="knobs">${knobHtml('DIST',st.spl.d,"turn('spl','d',1)","turn('spl','d',-1)")}${knobHtml('FILT',st.spl.f,"turn('spl','f',1)","turn('spl','f',-1)")}${knobHtml('VOL',st.spl.v,"turn('spl','v',1)","turn('spl','v',-1)")}</div>
+        <div class="row" style="margin:4px 0;">
+          <button style="padding:2px 6px; font-size:10px;" onclick="togSw(1)">${st.spl.m1}</button>
+          <button style="padding:2px 6px; font-size:10px;" onclick="togSw(2)">${st.spl.m2}</button>
+        </div>
+        <div class="diamond">JOYO<br>SPLINTER<br>DISTORTION</div>
+        <div class="led ${!off?'on':''}"></div><div class="fsw" onclick="togPed('splinter')"></div>
+      </div>`;
+    }
+    if (id === 'kokko') {
+      const off = !st.ped || !st.kok.on;
+      return `<div class="cable"></div><div class="dev kokko ${off?'bypass':''}">
+        ${hdr}<div class="dev-title" style="color:#0f172a;">KOKKO FBS2</div>
+        <div class="knobs">${knobHtml('BASS',st.kok.b,"turn('kok','b',1)","turn('kok','b',-1)",true)}${knobHtml('TREB',st.kok.t,"turn('kok','t',1)","turn('kok','t',-1)",true)}</div>
+        <div class="knobs">${knobHtml('DRIVE',st.kok.d,"turn('kok','d',1)","turn('kok','d',-1)",true)}</div>
+        <div class="led ${!off?'on':''}"></div><div style="font-weight:800; font-size:10px;">BOOSTER</div>
+        <div class="fsw" onclick="togPed('kokko')"></div>
+      </div>`;
+    }
+    if (id === 'tuner') {
+      const on = st.ped && st.tunOn;
+      return `<div class="cable"></div><div class="dev tuner">
+        ${hdr}<div class="dev-title">TUNER</div>
+        <div style="background:#000; color:#10b981; font-family:monospace; font-size:16px; font-weight:bold; padding:8px 12px; border-radius:6px; border:1px solid #1e293b; margin:6px 0;">${st.tun.split(' ')[0]}</div>
+        <div class="led ${on?'on':''}"></div><div class="fsw" onclick="togPed('tuner')"></div>
+      </div>`;
+    }
+    const ex = st.extra[id];
+    const off = !st.ped || !ex.on;
+    const kHtml = meta.knobs.map((k, ki) => knobHtml(k, ex.vals[ki], `turnExtra('${id}',${ki},1)`, `turnExtra('${id}',${ki},-1)`)).join('');
+
+    if (meta.style === 'boss') {
+      return `<div class="cable"></div><div class="dev boss-body ${off?'bypass':''}" style="background:${meta.bg}; color:${meta.fg};">
+        ${hdr}<div class="dev-title" style="color:${meta.fg};">${meta.name}</div>
+        <div class="led ${!off?'on':''}"></div>
+        <div class="knobs">${kHtml}</div>
+        <div class="boss-pad" onclick="togPed('${id}')">CHECK / BYPASS</div>
+      </div>`;
+    }
+    if (meta.style === 'ibanez') {
+      return `<div class="cable"></div><div class="dev ibanez-body ${off?'bypass':''}">
+        ${hdr}<div class="dev-title" style="color:#fff;">IBANEZ TS9</div>
+        <div class="led ${!off?'on':''}"></div>
+        <div class="knobs">${kHtml}</div>
+        <div class="ibanez-pad" onclick="togPed('${id}')">TUBE SCREAMER</div>
+      </div>`;
+    }
+    if (meta.style === 'rat') {
+      return `<div class="cable"></div><div class="dev rat-body ${off?'bypass':''}">
+        ${hdr}<div class="dev-title" style="color:#fff;">PROCO RAT 2</div>
+        <div class="knobs">${kHtml}</div>
+        <div class="led ${!off?'on':''}"></div>
+        <div style="font-weight:900; font-size:14px; letter-spacing:2px; margin:4px 0;">RAT</div>
+        <div class="fsw" onclick="togPed('${id}')"></div>
+      </div>`;
+    }
+    if (meta.style === 'muff') {
+      return `<div class="cable"></div><div class="dev muff-body ${off?'bypass':''}">
+        ${hdr}<div class="dev-title" style="color:#b91c1c;">BIG MUFF PI</div>
+        <div class="knobs">${kHtml}</div>
+        <div class="led ${!off?'on':''}"></div>
+        <div class="fsw" onclick="togPed('${id}')"></div>
+      </div>`;
+    }
+    return `<div class="cable"></div><div class="dev wah-body ${off?'bypass':''}">
+      ${hdr}<div class="dev-title" style="color:#f59e0b;">CRY BABY WAH</div>
+      <div class="wah-tread" onclick="togPed('${id}')">${off?'BYPASS':'WAH ON'}</div>
+      <div class="knobs">${kHtml}</div>
+    </div>`;
+  }).join('');
+
+    let svg = '';
+  if (st.gtr === 'sg') {
+    svg = `<svg viewBox="0 0 140 260">
+      <defs>
+        <linearGradient id="sgBody" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stop-color="#27272a"/><stop offset="45%" stop-color="#09090b"/><stop offset="100%" stop-color="#18181b"/>
+        </linearGradient>
+        <linearGradient id="chrome" x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0%" stop-color="#9ca3af"/><stop offset="50%" stop-color="#f3f4f6"/><stop offset="100%" stop-color="#6b7280"/>
+        </linearGradient>
+      </defs>
+      <!-- Голова грифа и колки 3+3 -->
+      <path d="M58,6 L65,9 L75,9 L82,6 L85,34 L55,34 Z" fill="#111" stroke="#3f3f46" stroke-width="1"/>
+      <rect x="50" y="11" width="5" height="3" fill="url(#chrome)"/><rect x="50" y="19" width="5" height="3" fill="url(#chrome)"/><rect x="50" y="27" width="5" height="3" fill="url(#chrome)"/>
+      <rect x="85" y="11" width="5" height="3" fill="url(#chrome)"/><rect x="85" y="19" width="5" height="3" fill="url(#chrome)"/><rect x="85" y="27" width="5" height="3" fill="url(#chrome)"/>
+      <!-- Гриф с трапециями -->
+      <rect x="63" y="34" width="14" height="92" fill="#291509" stroke="#451a03" stroke-width="0.8"/>
+      <polygon points="65,48 75,48 74,52 66,52" fill="#e5e7eb" opacity="0.8"/>
+      <polygon points="65,64 75,64 74,68 66,68" fill="#e5e7eb" opacity="0.8"/>
+      <polygon points="65,80 75,80 74,84 66,84" fill="#e5e7eb" opacity="0.8"/>
+      <polygon points="65,96 75,96 74,100 66,100" fill="#e5e7eb" opacity="0.8"/>
+      <!-- Корпус SG -->
+      <path d="M56,122 C49,104 38,98 34,104 C30,111 40,126 38,142 C35,158 22,175 26,204 C30,232 50,248 70,248 C90,248 110,232 114,204 C118,175 105,158 102,142 C100,126 110,111 106,104 C102,98 91,104 84,122 Z" fill="url(#sgBody)" stroke="#3f3f46" stroke-width="1.5"/>
+      <!-- Пикгард Batwing -->
+      <path d="M44,120 L56,124 L84,124 L96,120 L101,148 L92,182 L48,182 L39,148 Z" fill="#09090b" stroke="#52525b" stroke-width="0.8"/>
+      <!-- Два хромированных хамбакера -->
+      <rect x="54" y="130" width="32" height="14" rx="2" fill="url(#chrome)" stroke="#27272a"/>
+      <rect x="54" y="162" width="32" height="14" rx="2" fill="url(#chrome)" stroke="#27272a"/>
+      <!-- Бридж и струнодержатель -->
+      <rect x="52" y="185" width="36" height="4" rx="1" fill="url(#chrome)"/>
+      <rect x="50" y="196" width="40" height="5" rx="2" fill="url(#chrome)"/>
+      <!-- 4 регулятора и тумблер -->
+      <circle cx="86" cy="208" r="4" fill="#18181b" stroke="#d4d4d8" stroke-width="1"/>
+      <circle cx="98" cy="202" r="4" fill="#18181b" stroke="#d4d4d8" stroke-width="1"/>
+      <circle cx="88" cy="224" r="4" fill="#18181b" stroke="#d4d4d8" stroke-width="1"/>
+      <circle cx="100" cy="218" r="4" fill="#18181b" stroke="#d4d4d8" stroke-width="1"/>
+      <circle cx="77" cy="218" r="2.5" fill="#f59e0b"/>
+      <!-- Струны -->
+      <line x1="65" y1="14" x2="63" y2="198" stroke="#e5e7eb" stroke-width="0.5" opacity="0.75"/>
+      <line x1="67" y1="14" x2="66" y2="198" stroke="#e5e7eb" stroke-width="0.5" opacity="0.75"/>
+      <line x1="69" y1="14" x2="69" y2="198" stroke="#e5e7eb" stroke-width="0.5" opacity="0.75"/>
+      <line x1="71" y1="14" x2="71" y2="198" stroke="#e5e7eb" stroke-width="0.5" opacity="0.75"/>
+      <line x1="73" y1="14" x2="74" y2="198" stroke="#e5e7eb" stroke-width="0.5" opacity="0.75"/>
+      <line x1="75" y1="14" x2="77" y2="198" stroke="#e5e7eb" stroke-width="0.5" opacity="0.75"/>
+    </svg>`;
+  } else if (st.gtr === 'black_sss') {
+    svg = `<svg viewBox="0 0 140 260">
+      <defs>
+        <linearGradient id="blkStrat" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stop-color="#27272a"/><stop offset="50%" stop-color="#09090b"/><stop offset="100%" stop-color="#18181b"/>
+        </linearGradient>
+        <linearGradient id="maple" x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0%" stop-color="#fde68a"/><stop offset="50%" stop-color="#fef3c7"/><stop offset="100%" stop-color="#fcd34d"/>
+        </linearGradient>
+      </defs>
+      <!-- Голова грифа Fender и 6 колков в ряд -->
+      <path d="M64,34 L62,12 C62,4 76,2 79,10 C82,17 77,23 76,34 Z" fill="url(#maple)" stroke="#d97706" stroke-width="0.8"/>
+      <circle cx="60" cy="10" r="2.2" fill="#d1d5db"/><circle cx="60" cy="14.5" r="2.2" fill="#d1d5db"/><circle cx="60" cy="19" r="2.2" fill="#d1d5db"/>
+      <circle cx="60" cy="23.5" r="2.2" fill="#d1d5db"/><circle cx="60" cy="28" r="2.2" fill="#d1d5db"/><circle cx="60" cy="32.5" r="2.2" fill="#d1d5db"/>
+      <!-- Светлый кленовый гриф -->
+      <rect x="64" y="34" width="12" height="92" fill="url(#maple)" stroke="#d97706" stroke-width="0.6"/>
+      <circle cx="70" cy="50" r="1.3" fill="#111"/><circle cx="70" cy="66" r="1.3" fill="#111"/><circle cx="70" cy="82" r="1.3" fill="#111"/>
+      <circle cx="68" cy="106" r="1.2" fill="#111"/><circle cx="72" cy="106" r="1.2" fill="#111"/>
+      <!-- Корпус Stratocaster -->
+      <path d="M58,120 C50,94 37,88 34,96 C31,105 42,122 40,142 C37,162 20,180 25,212 C30,240 50,250 70,250 C90,250 112,238 115,208 C118,180 100,164 98,146 C96,132 108,118 103,111 C98,105 88,114 82,124 Z" fill="url(#blkStrat)" stroke="#3f3f46" stroke-width="1.5"/>
+      <!-- Белый пикгард -->
+      <path d="M54,122 L84,122 C92,134 94,154 98,176 C102,196 96,216 80,220 C68,222 58,204 46,192 C40,170 44,140 54,122 Z" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1"/>
+      <!-- 3 кремовых сингла -->
+      <rect x="56" y="130" width="28" height="7" rx="3" fill="#fef3c7" stroke="#9ca3af" stroke-width="0.8"/>
+      <rect x="56" y="152" width="28" height="7" rx="3" fill="#fef3c7" stroke="#9ca3af" stroke-width="0.8"/>
+      <rect x="55" y="175" width="30" height="7" rx="3" fill="#fef3c7" stroke="#9ca3af" stroke-width="0.8" transform="rotate(-11 70 178)"/>
+      <!-- Бридж тремоло и ручки -->
+      <rect x="53" y="191" width="34" height="10" rx="1.5" fill="#d1d5db" stroke="#6b7280" stroke-width="0.8"/>
+      <circle cx="84" cy="192" r="3.5" fill="#fef3c7" stroke="#9ca3af"/>
+      <circle cx="88" cy="204" r="3.5" fill="#fef3c7" stroke="#9ca3af"/>
+      <circle cx="92" cy="216" r="3.5" fill="#fef3c7" stroke="#9ca3af"/>
+      <line x1="74" y1="205" x2="77" y2="218" stroke="#111" stroke-width="2.5" stroke-linecap="round"/>
+      <!-- Струны -->
+      <line x1="65" y1="12" x2="62" y2="195" stroke="#e5e7eb" stroke-width="0.5" opacity="0.8"/>
+      <line x1="67" y1="12" x2="65" y2="195" stroke="#e5e7eb" stroke-width="0.5" opacity="0.8"/>
+      <line x1="69" y1="12" x2="68" y2="195" stroke="#e5e7eb" stroke-width="0.5" opacity="0.8"/>
+      <line x1="71" y1="12" x2="72" y2="195" stroke="#e5e7eb" stroke-width="0.5" opacity="0.8"/>
+      <line x1="73" y1="12" x2="75" y2="195" stroke="#e5e7eb" stroke-width="0.5" opacity="0.8"/>
+      <line x1="75" y1="12" x2="78" y2="195" stroke="#e5e7eb" stroke-width="0.5" opacity="0.8"/>
+    </svg>`;
+  } else {
+    svg = `<svg viewBox="0 0 140 260">
+      <defs>
+        <linearGradient id="whtStrat" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stop-color="#ffffff"/><stop offset="55%" stop-color="#f8fafc"/><stop offset="100%" stop-color="#e2e8f0"/>
+        </linearGradient>
+        <linearGradient id="roasted" x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0%" stop-color="#92400e"/><stop offset="50%" stop-color="#b45309"/><stop offset="100%" stop-color="#78350f"/>
+        </linearGradient>
+      </defs>
+      <!-- Голова грифа из печёного клёна и 6 колков -->
+      <path d="M64,34 L62,12 C62,4 76,2 79,10 C82,17 77,23 76,34 Z" fill="url(#roasted)" stroke="#451a03" stroke-width="0.8"/>
+      <circle cx="60" cy="10" r="2.2" fill="#d1d5db"/><circle cx="60" cy="14.5" r="2.2" fill="#d1d5db"/><circle cx="60" cy="19" r="2.2" fill="#d1d5db"/>
+      <circle cx="60" cy="23.5" r="2.2" fill="#d1d5db"/><circle cx="60" cy="28" r="2.2" fill="#d1d5db"/><circle cx="60" cy="32.5" r="2.2" fill="#d1d5db"/>
+      <!-- Тёмный печёный гриф -->
+      <rect x="64" y="34" width="12" height="92" fill="url(#roasted)" stroke="#451a03" stroke-width="0.6"/>
+      <circle cx="70" cy="50" r="1.3" fill="#fef3c7" opacity="0.85"/><circle cx="70" cy="66" r="1.3" fill="#fef3c7" opacity="0.85"/><circle cx="70" cy="82" r="1.3" fill="#fef3c7" opacity="0.85"/>
+      <circle cx="68" cy="106" r="1.2" fill="#fef3c7" opacity="0.85"/><circle cx="72" cy="106" r="1.2" fill="#fef3c7" opacity="0.85"/>
+      <!-- Белый глянцевый корпус Stratocaster -->
+      <path d="M58,120 C50,94 37,88 34,96 C31,105 42,122 40,142 C37,162 20,180 25,212 C30,240 50,250 70,250 C90,250 112,238 115,208 C118,180 100,164 98,146 C96,132 108,118 103,111 C98,105 88,114 82,124 Z" fill="url(#whtStrat)" stroke="#94a3b8" stroke-width="1.5"/>
+      <!-- Белый пикгард -->
+      <path d="M54,122 L84,122 C92,134 94,154 98,176 C102,196 96,216 80,220 C68,222 58,204 46,192 C40,170 44,140 54,122 Z" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.1"/>
+      <!-- 2 кремовых сингла + 1 чёрный бриджевый хамбакер -->
+      <rect x="56" y="130" width="28" height="7" rx="3" fill="#fef3c7" stroke="#9ca3af" stroke-width="0.8"/>
+      <rect x="56" y="152" width="28" height="7" rx="3" fill="#fef3c7" stroke="#9ca3af" stroke-width="0.8"/>
+      <rect x="54" y="170" width="32" height="14" rx="2" fill="#18181b" stroke="#3f3f46" stroke-width="0.9"/>
+      <line x1="55" y1="177" x2="85" y2="177" stroke="#52525b" stroke-width="0.7"/>
+      <!-- Бридж тремоло и ручки -->
+      <rect x="53" y="191" width="34" height="10" rx="1.5" fill="#d1d5db" stroke="#6b7280" stroke-width="0.8"/>
+      <circle cx="84" cy="192" r="3.5" fill="#f8fafc" stroke="#9ca3af"/>
+      <circle cx="88" cy="204" r="3.5" fill="#f8fafc" stroke="#9ca3af"/>
+      <circle cx="92" cy="216" r="3.5" fill="#f8fafc" stroke="#9ca3af"/>
+      <line x1="74" y1="205" x2="77" y2="218" stroke="#18181b" stroke-width="2.5" stroke-linecap="round"/>
+      <!-- Струны -->
+      <line x1="65" y1="12" x2="62" y2="195" stroke="#64748b" stroke-width="0.5" opacity="0.85"/>
+      <line x1="67" y1="12" x2="65" y2="195" stroke="#64748b" stroke-width="0.5" opacity="0.85"/>
+      <line x1="69" y1="12" x2="68" y2="195" stroke="#64748b" stroke-width="0.5" opacity="0.85"/>
+      <line x1="71" y1="12" x2="72" y2="195" stroke="#64748b" stroke-width="0.5" opacity="0.85"/>
+      <line x1="73" y1="12" x2="75" y2="195" stroke="#64748b" stroke-width="0.5" opacity="0.85"/>
+      <line x1="75" y1="12" x2="78" y2="195" stroke="#64748b" stroke-width="0.5" opacity="0.85"/>
+    </svg>`;
+  }
+  const names = { sg:'Epiphone SG (HH)', black_sss:'Black Strat (SSS)', white_ssh:'White Strat (SSH)' };
+  const picks = st.gtr==='sg' ? ['Бридж (H)','Средний','Нек (H)'] : ['Бридж','Бридж+Мидл','Мидл','Мидл+Нек','Нек'];
+  document.getElementById('gtrSlot').innerHTML = `<div class="dev-title" style="color:var(--accent);">${names[st.gtr]}</div>${svg}
+       <select style="width:100%; font-size:11px;" onchange="st.pick=this.value; if(!st.lock&&st.cur)loadSong(st.cur); else drawSum();">${picks.map(p=>`<option ${st.pick===p?'selected':''}>${p}</option>`).join('')}</select>`;
+}
+
+function drawSum() {
+  const s = st.cur;
+  document.getElementById('sTitle').textContent = s ? `${s.a} — ${s.s} (${s.al||'Свой'})` : 'Ручная настройка';
+  document.getElementById('sNote').textContent = (s ? s.n + ' | ' : '') + `Режим: ${st.mode==='mix'?'Под минус':'Для себя'} • ${st.ped?'С педалями':'Без педалей'} • ${st.lock?'Фиксация ВКЛ':'Автоподстройка ВКЛ'}`;
+  const eqS = HZS.map((h,i) => `${h}: ${st.eq[i]>0?'+':''}${st.eq[i]}dB`).join(', ');
+  const ampS = st.amp==='vox'
+    ? `VOX VX II [${st.vx.amp}] | Gain: ${CLK[st.vx.g]}, Treb: ${CLK[st.vx.t]}, Bass: ${CLK[st.vx.b]}, Mod: ${st.vx.m}, Rev: ${CLK[st.vx.r]}`
+    : `Портативный BT [${st.bt.ch}] | Vol: ${CLK[st.bt.v]}, Tone: ${CLK[st.bt.t]}, Gain: ${CLK[st.bt.g]}, Rev: ${CLK[st.bt.r]}`;
+  const chainOrder = [...st.board].reverse().map(id => (PEDAL_CATALOG.find(x => x.id === id) || {}).name).join(' → ');
+
+  document.getElementById('sGrid').innerHTML = `
+    <div class="sum-item"><h4>1. Гитара и строй</h4>Датчик: ${st.pick}<br>Строй: ${st.tun}</div>
+    <div class="sum-item"><h4>2. Порядок цепи</h4>Гитара → ${chainOrder || 'Напрямую'} → Комбик</div>
+    <div class="sum-item"><h4>3. Базовые педали</h4>Kokko: ${st.kok.on?'ВКЛ':'ВЫКЛ'} (${CLK[st.kok.b]}/${CLK[st.kok.t]}/${CLK[st.kok.d]})<br>Splinter: ${st.spl.on?'ВКЛ':'ВЫКЛ'} (${st.spl.m1}/${st.spl.m2})</div>
+    <div class="sum-item"><h4>4. Behringer EQ700</h4>${st.ped&&st.eqOn?'ВКЛ':'ВЫКЛ'} | ${eqS}</div>
+    <div class="sum-item"><h4>5. Комбоусилитель</h4>${ampS}</div>
+  `;
+}
+
+function applyZoom(v) {
+  st.zoom = v;
+  const b = document.getElementById('brd'), vp = document.getElementById('vp');
+  let sc = v==='auto' ? Math.min(1, (vp.clientWidth - 28) / b.offsetWidth) : Math.max(0.3, Math.min(1.5, v/100));
+  if (v !== 'auto') document.getElementById('zInp').value = Math.round(sc * 100);
+  b.style.transform = `scale(${sc})`;
+  vp.style.height = (b.offsetHeight * sc + 30) + 'px';
+}
+
+function openModal() { document.getElementById('modal').style.display = 'flex'; }
+function closeModal() { document.getElementById('modal').style.display = 'none'; }
+function savePreset() {
+  const s = document.getElementById('mSng').value.trim();
+  if (!s) return alert('Введи название песни!');
+  const item = {
+    isC: true, a: document.getElementById('mArt').value.trim() || 'Мои пресеты', al: 'Мои пресеты', s,
+    t: document.getElementById('mTun').value.trim() || 'Standard E', g: st.gtr, p: st.pick,
+    k: {...st.kok}, sp: {...st.spl}, eq: [...st.eq], vx: {...st.vx},
+    n: document.getElementById('mNot').value.trim() || 'Свой пресет'
+  };
+  st.cust.push(item);
+  localStorage.setItem('pb_cust', JSON.stringify(st.cust));
+  closeModal();
+  st.grp = 'Мои пресеты';
+  loadSong(item);
+}
+
+function delCust(s) {
+  st.cust = st.cust.filter(i => i.s !== s);
+  localStorage.setItem('pb_cust', JSON.stringify(st.cust));
+  drawNav();
+}
+
+function copyAll() {
+  const txt = document.getElementById('sTitle').textContent + '\n' +
+    Array.from(document.querySelectorAll('.sum-item')).map(i => i.innerText.replace(/\n/g,' — ')).join('\n');
+  navigator.clipboard.writeText(txt);
+  alert('Скопировано в буфер обмена!');
+}
+
+function render() {
+  drawCatalog(); drawNav(); drawRig(); drawSum();
+  setTimeout(() => applyZoom(st.zoom), 40);
+}
+
+document.getElementById('qSearch').addEventListener('input', drawNav);
+window.addEventListener('resize', () => { if (st.zoom === 'auto') applyZoom('auto'); });
+loadSong(DATA[0]);
+</script>
+</body>
+</html>
